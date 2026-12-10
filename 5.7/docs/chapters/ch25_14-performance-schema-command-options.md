@@ -1,0 +1,70 @@
+# 25.14 Performance Schema Command Options
+
+> Chapter: Chapter 25 MySQL Performance Schema | Source PDF pages: 4357–4357
+
+Name
+Cmd-Line
+Option File
+System Var
+Status Var
+Var Scope
+Dynamic
+Performance_schema_statement_classes_lost
+Yes
+Global
+No
+Performance_schema_table_handles_lost
+Yes
+Global
+No
+Performance_schema_table_instances_lost
+Yes
+Global
+No
+Performance_schema_thread_classes_lost
+Yes
+Global
+No
+Performance_schema_thread_instances_lost
+Yes
+Global
+No
+Performance_schema_users_lost
+Yes
+Global
+No
+performance_schema_users_size
+Yes
+Yes
+Yes
+Global
+No
+
+## 25.14 Performance Schema Command Options
+
+Performance Schema parameters can be specified at server startup on the command line or in option files
+to configure Performance Schema instruments and consumers. Runtime configuration is also possible in
+many cases (see Section 25.4, “Performance Schema Runtime Configuration”), but startup configuration
+must be used when runtime configuration is too late to affect instruments that have already been initialized
+during the startup process.
+Performance Schema consumers and instruments can be configured at startup using the following syntax.
+For additional details, see Section 25.3, “Performance Schema Startup Configuration”.
+• --performance-schema-consumer-consumer_name=value
+Configure a Performance Schema consumer. Consumer names in the setup_consumers table use
+underscores, but for consumers set at startup, dashes and underscores within the name are equivalent.
+Options for configuring individual consumers are detailed later in this section.
+• --performance-schema-instrument=instrument_name=value
+Configure a Performance Schema instrument. The name may be given as a pattern to configure
+instruments that match the pattern.
+The following items configure individual consumers:
+• --performance-schema-consumer-events-stages-current=value
+Configure the events-stages-current consumer.
+• --performance-schema-consumer-events-stages-history=value
+Configure the events-stages-history consumer.
+• --performance-schema-consumer-events-stages-history-long=value
+Configure the events-stages-history-long consumer.
+• --performance-schema-consumer-events-statements-current=value
+Configure the events-statements-current consumer.
+• --performance-schema-consumer-events-statements-history=value
+Configure the events-statements-history consumer.
+• --performance-schema-consumer-events-statements-history-long=value

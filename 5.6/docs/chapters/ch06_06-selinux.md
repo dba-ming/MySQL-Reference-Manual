@@ -1,0 +1,270 @@
+# 6.6 SELinux
+
+> Chapter: Chapter 6 Security | Source PDF pages: 1046–1052
+
+SET @pub = create_asymmetric_pub_key('DSA', @priv);
+For an example showing DH key generation, see the description of asymmetric_derive().
+Some general considerations in choosing key lengths and encryption algorithms:
+• The strength of encryption for private and public keys increases with the key size, but the time for key
+generation increases as well.
+• Generation of DH keys takes much longer than RSA or RSA keys.
+• Asymmetric encryption functions are slower than symmetric functions. If performance is an important
+factor and the functions are to be used very frequently, you are better off using symmetric encryption.
+For example, consider using AES_ENCRYPT() and AES_DECRYPT().
+• create_asymmetric_pub_key(algorithm, priv_key_str)
+Derives a public key from the given private key using the given algorithm, and returns the key as a binary
+string in PEM format. If key derivation fails, the result is NULL.
+priv_key_str must be a valid key string in PEM format. algorithm indicates the encryption
+algorithm used to create the key.
+Supported algorithm values: 'RSA', 'DSA', 'DH'
+For a usage example, see the description of create_asymmetric_priv_key().
+• create_dh_parameters(key_len)
+Creates a shared secret for generating a DH private/public key pair and returns a binary string that can
+be passed to create_asymmetric_priv_key(). If secret generation fails, the result is null.
+Supported key_len values: The minimum and maximum key lengths in bits are 1,024 and 10,000.
+These key-length limits are constraints imposed by OpenSSL. Server administrators can impose
+additional limits on maximum key length by setting environment variables. See Section 6.5.2, “MySQL
+Enterprise Encryption Usage and Examples”.
+For an example showing how to use the return value for generating symmetric keys, see the description
+of asymmetric_derive().
+SET @dhp = create_dh_parameters(1024);
+• create_digest(digest_type, str)
+Creates a digest from the given string using the given digest type, and returns the digest as a binary
+string. If digest generation fails, the result is NULL.
+Supported digest_type values: 'SHA224', 'SHA256', 'SHA384', 'SHA512'
+SET @dig = create_digest('SHA512', The quick brown fox');
+The resulting digest string is suitable for use with asymmetric_sign() and asymmetric_verify().
+
+## 6.6 SELinux
+
+Security-Enhanced Linux (SELinux) is a mandatory access control (MAC) system that implements access
+
+modules use SELinux contexts to define rules for how processes, files, ports, and other system objects
+interact with each other. Interaction between system objects is only permitted if a policy rule allows it.
+An SELinux context (the label applied to a system object) has the following fields: user, role, type, and
+security level. Type information rather than the entire SELinux context is used most commonly to
+define rules for how processes interact with other system objects. MySQL SELinux policy modules, for
+example, define policy rules using type information.
+You can view SELinux contexts using operating system commands such as ls and ps with the -Z option.
+Assuming that SELinux is enabled and a MySQL Server is running, the following commands show the
+SELinux context for the mysqld process and MySQL data directory:
+mysqld process:
+$> ps -eZ | grep mysqld
+system_u:system_r:mysqld_t:s0    5924 ?        00:00:03 mysqld
+MySQL data directory:
+$> cd /var/lib
+$> ls -Z | grep mysql
+system_u:object_r:mysqld_db_t:s0 mysql
+where:
+• system_u is an SELinux user identity for system processes and objects.
+• system_r is an SELinux role used for system processes.
+• objects_r is an SELinux role used for system objects.
+• mysqld_t is the type associated with the mysqld process.
+• mysqld_db_t is the type associated with the MySQL data directory and its files.
+• s0 is the security level.
+For more information about interpreting SELinux contexts, refer to your distribution's SELinux
+documentation.
+
+### 6.6.1 Check if SELinux is Enabled
+
+SELinux is enabled by default on some Linux distributions including Oracle Linux, RHEL, CentOS, and
+Fedora. Use the sestatus command to determine if SELinux is enabled on your distribution:
+$> sestatus
+SELinux status:                 enabled
+SELinuxfs mount:                /sys/fs/selinux
+SELinux root directory:         /etc/selinux
+Loaded policy name:             targeted
+Current mode:                   enforcing
+Mode from config file:          enforcing
+Policy MLS status:              enabled
+Policy deny_unknown status:     allowed
+Memory protection checking:     actual (secure)
+Max kernel policy version:      31
+If SELinux is disabled or the sestatus command is not found, refer to your distribution's SELinux
+documentation for guidance before enabling SELinux.
+
+### 6.6.2 Changing the SELinux Mode
+
+SELinux supports enforcing, permissive, and disabled modes. Enforcing mode is the default. Permissive
+mode allows operations that are not permitted in enforcing mode and logs those operations to the SELinux
+audit log. Permissive mode is typically used when developing policies or troubleshooting. In disabled
+mode, polices are not enforced, and contexts are not applied to system objects, which makes it difficult to
+enable SELinux later.
+To view the current SELinux mode, use the sestatus command mentioned previously or the
+getenforce utility.
+$> getenforce
+Enforcing
+To change the SELinux mode, use the setenforce utility:
+$> setenforce 0
+$> getenforce
+Permissive
+$> setenforce 1
+$> getenforce
+Enforcing
+Changes made with setenforce are lost when you restart the system. To permanently change the
+SELinux mode, edit the /etc/selinux/config file and restart the system.
+
+### 6.6.3 MySQL Server SELinux Policies
+
+MySQL Server SELinux policy modules are typically installed by default. You can view installed modules
+using the semodule -l command. MySQL Server SELinux policy modules include:
+• mysqld_selinux
+• mysqld_safe_selinux
+For information about MySQL Server SELinux policy modules, refer to the SELinux manual pages. The
+manual pages provide information about types and Booleans associated with the MySQL service. Manual
+pages are named in the service-name_selinux format.
+man mysqld_selinux
+If SELinux manual pages are not available, refer to your distribution's SELinux documentation for
+information about how to generate manual pages using the sepolicy manpage utility.
+
+### 6.6.4 SELinux File Context
+
+The MySQL Server reads from and writes to many files. If the SELinux context is not set correctly for these
+files, access to the files could be denied.
+The instructions that follow use the semanage binary to manage file context; on RHEL, it's part of the
+policycoreutils-python-utils package:
+yum install -y policycoreutils-python-utils
+After installing the semanage binary, you can list MySQL file contexts using semanage with the fcontext
+option.
+semanage fcontext -l | grep -i mysql
+
+Setting the MySQL Data Directory Context
+The default data directory location is /var/lib/mysql/; and the SELinux context used is mysqld_db_t.
+If you edit the configuration file to use a different location for the data directory, or for any of the files
+normally in the data directory (such as the binary logs), you may need to set the context for the new
+location. For example:
+semanage fcontext -a -t mysqld_db_t "/path/to/my/custom/datadir(/.*)?"
+restorecon -Rv /path/to/my/custom/datadir
+semanage fcontext -a -t mysqld_db_t "/path/to/my/custom/logdir(/.*)?"
+restorecon -Rv /path/to/my/custom/logdir
+Setting the MySQL Error Log File Context
+The default location for RedHat RPMs is /var/log/mysqld.log; and the SELinux context type used is
+mysqld_log_t.
+If you edit the configuration file to use a different location, you may need to set the context for the new
+location. For example:
+semanage fcontext -a -t mysqld_log_t "/path/to/my/custom/error.log"
+restorecon -Rv /path/to/my/custom/error.log
+Setting the PID File Context
+The default location for the PID file is /var/run/mysqld/mysqld.pid; and the SELinux context type
+used is mysqld_var_run_t.
+If you edit the configuration file to use a different location, you may need to set the context for the new
+location. For example:
+semanage fcontext -a -t mysqld_var_run_t "/path/to/my/custom/pidfile/directory/.*?"
+restorecon -Rv /path/to/my/custom/pidfile/directory
+Setting the Unix Domain Socket Context
+The default location for the Unix domain socket is /var/lib/mysql/mysql.sock; and the SELinux
+context type used is mysqld_var_run_t.
+If you edit the configuration file to use a different location, you may need to set the context for the new
+location. For example:
+semanage fcontext -a -t mysqld_var_run_t "/path/to/my/custom/mysql\.sock"
+restorecon -Rv /path/to/my/custom/mysql.sock
+Setting the secure_file_priv Directory Context
+For MySQL versions since 5.6.34, 5.7.16, and 8.0.11.
+Installing the MySQL Server RPM creates a /var/lib/mysql-files/ directory but does not set the
+SELinux context for it. The /var/lib/mysql-files/ directory is intended to be used for operations
+such as SELECT ... INTO OUTFILE.
+If you enabled the use of this directory by setting secure_file_priv, you may need to set the context
+like so:
+semanage fcontext -a -t mysqld_db_t "/var/lib/mysql-files/(/.*)?"
+restorecon -Rv /var/lib/mysql-files
+
+Edit this path if you used a different location. For security purposes, this directory should never be within
+the data directory.
+For more information about this variable, see the secure_file_priv documentation.
+
+### 6.6.5 SELinux TCP Port Context
+
+The instructions that follow use the semanage binary to manage port context; on RHEL, it's part of the
+policycoreutils-python-utils package:
+yum install -y policycoreutils-python-utils
+After installing the semanage binary, you can list ports defined with the mysqld_port_t context using
+semanage with the port option.
+$> semanage port -l | grep mysqld
+mysqld_port_t                  tcp      1186, 3306, 63132-63164
+
+#### 6.6.5.1 Setting the TCP Port Context for mysqld
+
+The default TCP port for mysqld is 3306; and the SELinux context type used is mysqld_port_t.
+If you configure mysqld to use a different TCP port, you may need to set the context for the new port.
+For example to define the SELinux context for a non-default port such as port 3307:
+semanage port -a -t mysqld_port_t -p tcp 3307
+To confirm that the port is added:
+$> semanage port -l | grep mysqld
+mysqld_port_t                  tcp      3307, 1186, 3306, 63132-63164
+
+#### 6.6.5.2 Setting the TCP Port Context for MySQL Features
+
+If you enable certain MySQL features, you may need to set the SELinux TCP port context for additional
+ports used by those features. If ports used by MySQL features do not have the correct SELinux context,
+the features may not function correctly.
+Generally, the following method can be used to set the port context for other MySQL features:
+1. View the ports currently enabled for MySQL:
+semanage port -l | grep mysqld
+2. If the port used by the MySQL feature is not listed, enable the required port using the following
+command:
+semanage port -a -t mysqld_port_t -p tcp port_number
+where port_number is the port number you want to enable.
+For information about ports used by MySQL features, refer to the MySQL Port Reference.
+
+### 6.6.6 Troubleshooting SELinux
+
+Troubleshooting SELinux typically involves placing SELinux into permissive mode, rerunning problematic
+operations, checking for access denial messages in the SELinux audit log, and placing SELinux back into
+enforcing mode after problems are resolved.
+
+To avoid placing the entire system into permissive mode using setenforce, you can permit only the
+MySQL service to run permissively by placing its SELinux domain (mysqld_t) into permissive mode using
+the semanage command:
+semanage permissive -a mysqld_t
+When you are finished troubleshooting, use this command to place the mysqld_t domain back into
+enforcing mode:
+semanage permissive -d mysqld_t
+SELinux writes logs for denied operations to /var/log/audit/audit.log. You can check for denials
+by searching for “denied” messages.
+grep "denied" /var/log/audit/audit.log
+The following sections describes a few common areas where SELinux-related issues may be encountered.
+File Contexts
+If a MySQL directory or file has an incorrect SELinux context, access may be denied. This issue can occur
+if MySQL is configured to read from or write to a non-default directory or file. For example, if you configure
+MySQL to use a non-default data directory, the directory may not have the expected SELinux context.
+Attempting to start the MySQL service on a non-default data directory with an invalid SELinux context
+causes the following startup failure.
+$> systemctl start mysql.service
+Job for mysqld.service failed because the control process exited with error code.
+See "systemctl status mysqld.service" and "journalctl -xe" for details.
+In this case, a “denial” message is logged to /var/log/audit/audit.log:
+$> grep "denied" /var/log/audit/audit.log
+type=AVC msg=audit(1587133719.786:194): avc:  denied  { write } for  pid=7133 comm="mysqld"
+name="mysql" dev="dm-0" ino=51347078 scontext=system_u:system_r:mysqld_t:s0
+tcontext=unconfined_u:object_r:default_t:s0 tclass=dir permissive=0
+For information about setting the proper SELinux context for MySQL directories and files, see
+Section 6.6.4, “SELinux File Context”.
+Port Access
+SELinux expects services such as MySQL Server to use specific ports. Changing ports without updating
+the SELinux policies may cause a service failure.
+The mysqld_port_t port type defines the ports that the MySQL listens on. If you configure the MySQL
+Server to use a non-default port, such as port 3307, and do not update the policy to reflect the change, the
+MySQL service fails to start:
+$> systemctl start mysqld.service
+Job for mysqld.service failed because the control process exited with error code.
+See "systemctl status mysqld.service" and "journalctl -xe" for details.
+In this case, a denial message is logged to /var/log/audit/audit.log:
+$> grep "denied" /var/log/audit/audit.log
+type=AVC msg=audit(1587134375.845:198): avc:  denied  { name_bind } for  pid=7340
+comm="mysqld" src=3307 scontext=system_u:system_r:mysqld_t:s0
+tcontext=system_u:object_r:unreserved_port_t:s0 tclass=tcp_socket permissive=0
+
+For information about setting the proper SELinux port context for MySQL, see Section 6.6.5, “SELinux TCP
+Port Context”. Similar port access issues can occur when enabling MySQL features that use ports that are
+not defined with the required context. For more information, see Section 6.6.5.2, “Setting the TCP Port
+Context for MySQL Features”.
+Application Changes
+SELinux may not be aware of application changes. For example, a new release, an application extension,
+or a new feature may access system resources in a way that is not permitted by SELinux, resulting in
+access denials. In such cases, you can use the audit2allow utility to create custom policies to permit
+access where it is required. The typical method for creating custom policies is to change the SELinux mode
+to permissive, identify access denial messages in the SELinux audit log, and use the audit2allow utility
+to create custom policies to permit access.
+For information about using the audit2allow utility, refer to your distribution's SELinux documentation.
+If you encounter access issues for MySQL that you believe should be handled by standard MySQL
+SELinux policy modules, please open a bug report in your distribution's bug tracking system.

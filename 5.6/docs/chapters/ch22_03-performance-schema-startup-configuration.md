@@ -1,0 +1,91 @@
+# 22.3 Performance Schema Startup Configuration
+
+> Chapter: Chapter 22 MySQL Performance Schema | Source PDF pages: 3398–3399
+
+You can also connect to the server and look for a line that names the PERFORMANCE_SCHEMA storage
+engine in the output from SHOW ENGINES:
+mysql> SHOW ENGINES\G
+...
+      Engine: PERFORMANCE_SCHEMA
+     Support: YES
+     Comment: Performance Schema
+Transactions: NO
+          XA: NO
+  Savepoints: NO
+...
+If the Performance Schema was not configured into the server at build time, no row for
+PERFORMANCE_SCHEMA appears in the output from SHOW ENGINES. You might see
+performance_schema listed in the output from SHOW DATABASES, but it contains no tables and you
+cannot use it.
+A line for PERFORMANCE_SCHEMA in the SHOW ENGINES output means that the Performance Schema is
+available, not that it is enabled. To enable it, you must do so at server startup, as described in the next
+section.
+
+## 22.3 Performance Schema Startup Configuration
+
+To use the MySQL Performance Schema, it must be enabled at server startup to enable event collection to
+occur.
+Assuming that the Performance Schema is available, it is enabled by default. To enable or disable it
+explicitly, start the server with the performance_schema variable set to an appropriate value. For
+example, use these lines in your my.cnf file:
+[mysqld]
+performance_schema=ON
+If the server is unable to allocate any internal buffer during Performance Schema initialization, the
+Performance Schema disables itself and sets performance_schema to OFF, and the server runs without
+instrumentation.
+The Performance Schema also permits instrument and consumer configuration at server startup.
+To control an instrument at server startup, use an option of this form:
+--performance-schema-instrument='instrument_name=value'
+Here, instrument_name is an instrument name such as wait/synch/mutex/sql/LOCK_open, and
+value is one of these values:
+• OFF, FALSE, or 0: Disable the instrument
+• ON, TRUE, or 1: Enable and time the instrument
+• COUNTED: Enable and count (rather than time) the instrument
+Each --performance-schema-instrument option can specify only one instrument name, but
+multiple instances of the option can be given to configure multiple instruments. In addition, patterns are
+permitted in instrument names to configure instruments that match the pattern. To configure all condition
+synchronization instruments as enabled and counted, use this option:
+
+--performance-schema-instrument='wait/synch/cond/%=COUNTED'
+To disable all instruments, use this option:
+--performance-schema-instrument='%=OFF'
+Longer instrument name strings take precedence over shorter pattern names, regardless of order. For
+information about specifying patterns to select instruments, see Section 22.4.9, “Naming Instruments or
+Consumers for Filtering Operations”.
+An unrecognized instrument name is ignored. It is possible that a plugin installed later may create the
+instrument, at which time the name is recognized and configured.
+To control a consumer at server startup, use an option of this form:
+--performance-schema-consumer-consumer_name=value
+Here, consumer_name is a consumer name such as events_waits_history, and value is one of
+these values:
+• OFF, FALSE, or 0: Do not collect events for the consumer
+• ON, TRUE, or 1: Collect events for the consumer
+For example, to enable the events_waits_history consumer, use this option:
+--performance-schema-consumer-events-waits-history=ON
+The permitted consumer names can be found by examining the setup_consumers table. Patterns are
+not permitted. Consumer names in the setup_consumers table use underscores, but for consumers set
+at startup, dashes and underscores within the name are equivalent.
+The Performance Schema includes several system variables that provide configuration information:
+mysql> SHOW VARIABLES LIKE 'perf%';
++--------------------------------------------------------+---------+
+| Variable_name                                          | Value   |
++--------------------------------------------------------+---------+
+| performance_schema                                     | ON      |
+| performance_schema_accounts_size                       | 100     |
+| performance_schema_digests_size                        | 200     |
+| performance_schema_events_stages_history_long_size     | 10000   |
+| performance_schema_events_stages_history_size          | 10      |
+| performance_schema_events_statements_history_long_size | 10000   |
+| performance_schema_events_statements_history_size      | 10      |
+| performance_schema_events_waits_history_long_size      | 10000   |
+| performance_schema_events_waits_history_size           | 10      |
+| performance_schema_hosts_size                          | 100     |
+| performance_schema_max_cond_classes                    | 80      |
+| performance_schema_max_cond_instances                  | 1000    |
+...
+The performance_schema variable is ON or OFF to indicate whether the Performance Schema is
+enabled or disabled. The other variables indicate table sizes (number of rows) or memory allocation
+values.
+Note
+With the Performance Schema enabled, the number of Performance Schema
+instances affects the server memory footprint, perhaps to a large extent. It may be
